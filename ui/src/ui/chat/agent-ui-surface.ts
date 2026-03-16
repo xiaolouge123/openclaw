@@ -29,11 +29,33 @@ declare global {
 //  Native CardSpec types (mirror card-to-jsonl.ts on the backend)
 // ---------------------------------------------------------------------------
 
+type NativeCardItemSize = {
+  id: string;
+  label: string;
+  price: number;
+};
+
+type NativeCardItemSubOption = {
+  id: string;
+  label: string;
+  price?: number;
+};
+
+type NativeCardItemOption = {
+  id: string;
+  label: string;
+  maxAllowed?: number;
+  subOptions: NativeCardItemSubOption[];
+};
+
 type NativeCardItem = {
   label: string;
   value: string;
   description?: string;
   image?: string;
+  pricingType?: "fixed" | "multi_size";
+  sizes?: NativeCardItemSize[];
+  options?: NativeCardItemOption[];
 };
 
 type NativeCardField = {
@@ -884,6 +906,223 @@ export class AgentUiSurface extends LitElement {
     }
 
     /* ------------------------------------------------------------------ */
+    /*  Item detail panel                                                  */
+    /* ------------------------------------------------------------------ */
+
+    .nc__detail {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .nc__detail-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      font-size: 13px;
+      color: #3b82f6;
+      cursor: pointer;
+      margin-bottom: 4px;
+    }
+    .nc__detail-back:hover {
+      text-decoration: underline;
+    }
+
+    .nc__detail-header {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .nc__detail-img {
+      width: 72px;
+      height: 72px;
+      border-radius: 8px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #eee;
+    }
+    .nc__detail-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .nc__detail-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: #111;
+      margin-bottom: 4px;
+    }
+    .nc__detail-desc {
+      font-size: 13px;
+      color: #666;
+    }
+
+    .nc__detail-section-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+
+    .nc__sizes {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .nc__size-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border: 1.5px solid #e4e4e7;
+      border-radius: 8px;
+      background: #fff;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition:
+        border-color 0.15s,
+        background 0.15s;
+      text-align: left;
+    }
+    .nc__size-btn:hover {
+      border-color: #93b4f8;
+      background: #f0f4ff;
+    }
+    .nc__size-btn--selected {
+      border-color: #3b82f6;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .nc__size-price {
+      font-weight: 500;
+      color: #333;
+    }
+    .nc__size-btn--selected .nc__size-price {
+      color: #1d4ed8;
+    }
+
+    .nc__qty {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .nc__qty-btn {
+      width: 32px;
+      height: 32px;
+      border: 1px solid #d4d4d8;
+      border-radius: 50%;
+      background: #fff;
+      font: inherit;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition:
+        background 0.15s,
+        border-color 0.15s;
+    }
+    .nc__qty-btn:hover {
+      background: #f4f4f5;
+      border-color: #a1a1aa;
+    }
+    .nc__qty-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+    .nc__qty-value {
+      font-size: 16px;
+      font-weight: 600;
+      min-width: 24px;
+      text-align: center;
+    }
+
+    .nc__options {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .nc__option-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .nc__option-group-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .nc__option-group-hint {
+      font-size: 11px;
+      color: #999;
+      margin-top: -4px;
+    }
+    .nc__suboption {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      border: 1px solid #e4e4e7;
+      border-radius: 7px;
+      background: #fafafa;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition:
+        border-color 0.15s,
+        background 0.15s;
+      text-align: left;
+    }
+    .nc__suboption:hover {
+      border-color: #93b4f8;
+      background: #f0f4ff;
+    }
+    .nc__suboption--selected {
+      border-color: #3b82f6;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .nc__suboption-price {
+      font-size: 12px;
+      color: #888;
+      margin-left: 8px;
+      flex-shrink: 0;
+    }
+    .nc__suboption--selected .nc__suboption-price {
+      color: #3b82f6;
+    }
+
+    .nc__detail-add {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 10px;
+      background: #3b82f6;
+      color: #fff;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      width: 100%;
+    }
+    .nc__detail-add:hover {
+      background: #2563eb;
+    }
+    .nc__detail-add:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* ------------------------------------------------------------------ */
     /*  A2UI fallback styles                                               */
     /* ------------------------------------------------------------------ */
 
@@ -944,6 +1183,13 @@ export class AgentUiSurface extends LitElement {
   #responded = false;
   #fallbackText: string | null = null;
   #activeTab = 0;
+  // Detail panel state: item being previewed before adding to cart
+  #detailItem: NativeCardItem | null = null;
+  #detailSizeId: string | null = null;
+  #detailQty = 1;
+  #detailActionName = "select_dish";
+  // optionId → Set of selected subOption ids
+  #detailOptionSelections = new Map<string, Set<string>>();
 
   override connectedCallback() {
     super.connectedCallback();
@@ -1061,6 +1307,195 @@ export class AgentUiSurface extends LitElement {
   //  Native card renderer
   // -----------------------------------------------------------------------
 
+  #openDetail(item: NativeCardItem, actionName: string) {
+    this.#detailItem = item;
+    this.#detailActionName = actionName;
+    this.#detailSizeId = null;
+    this.#detailQty = 1;
+    this.#detailOptionSelections = new Map();
+    this.requestUpdate();
+  }
+
+  #toggleSubOption(optionId: string, subId: string, maxAllowed: number) {
+    if (!this.#detailOptionSelections.has(optionId)) {
+      this.#detailOptionSelections.set(optionId, new Set());
+    }
+    const sel = this.#detailOptionSelections.get(optionId)!;
+    if (sel.has(subId)) {
+      sel.delete(subId);
+    } else if (sel.size < maxAllowed) {
+      sel.add(subId);
+    }
+    this.requestUpdate();
+  }
+
+  #renderDetailPanel(): TemplateResult {
+    const item = this.#detailItem!;
+    const sizes = item.sizes ?? [];
+    const options = item.options ?? [];
+    const isMultiSize = item.pricingType === "multi_size" || sizes.length > 0;
+    const canAdd = !isMultiSize || this.#detailSizeId !== null;
+
+    const selectedSize = sizes.find((s) => s.id === this.#detailSizeId) ?? null;
+    // Show price: selected size price, or from description for fixed items
+    const priceLabel = selectedSize
+      ? `$${selectedSize.price.toFixed(2)}`
+      : isMultiSize
+        ? ""
+        : (item.description ?? "");
+
+    return html`
+      <div class="nc__detail">
+        <button class="nc__detail-back" @click=${() => {
+          this.#detailItem = null;
+          this.requestUpdate();
+        }}>
+          ← Back
+        </button>
+        <div class="nc__detail-header">
+          ${item.image ? html`<img class="nc__detail-img" src=${item.image} alt="" />` : nothing}
+          <div class="nc__detail-info">
+            <div class="nc__detail-name">${item.label}</div>
+            ${priceLabel ? html`<div class="nc__detail-desc">${priceLabel}</div>` : nothing}
+          </div>
+        </div>
+
+        ${
+          isMultiSize && sizes.length > 0
+            ? html`
+              <div>
+                <div class="nc__detail-section-label">Select size</div>
+                <div class="nc__sizes">
+                  ${sizes.map(
+                    (s) => html`
+                      <button
+                        class=${
+                          this.#detailSizeId === s.id
+                            ? "nc__size-btn nc__size-btn--selected"
+                            : "nc__size-btn"
+                        }
+                        @click=${() => {
+                          this.#detailSizeId = s.id;
+                          this.requestUpdate();
+                        }}
+                      >
+                        <span>${s.label}</span>
+                        <span class="nc__size-price">$${s.price.toFixed(2)}</span>
+                      </button>
+                    `,
+                  )}
+                </div>
+              </div>
+            `
+            : nothing
+        }
+
+        ${
+          options.length > 0
+            ? html`
+                <div class="nc__options">
+                  ${options.map(
+                    (opt) => html`
+                      <div class="nc__option-group">
+                        <div class="nc__option-group-label">${opt.label}</div>
+                        ${
+                          opt.maxAllowed && opt.maxAllowed > 1
+                            ? html`<div class="nc__option-group-hint">Choose up to ${opt.maxAllowed}</div>`
+                            : nothing
+                        }
+                        ${opt.subOptions.map((sub) => {
+                          const sel = this.#detailOptionSelections.get(opt.id);
+                          const isSelected = sel?.has(sub.id) ?? false;
+                          return html`
+                              <button
+                                class=${isSelected ? "nc__suboption nc__suboption--selected" : "nc__suboption"}
+                                @click=${() => this.#toggleSubOption(opt.id, sub.id, opt.maxAllowed ?? 1)}
+                              >
+                                <span>${sub.label}</span>
+                                ${sub.price ? html`<span class="nc__suboption-price">+$${sub.price.toFixed(2)}</span>` : nothing}
+                              </button>
+                            `;
+                        })}
+                      </div>
+                    `,
+                  )}
+                </div>
+              `
+            : nothing
+        }
+
+        <div>
+          <div class="nc__detail-section-label">Quantity</div>
+          <div class="nc__qty">
+            <button
+              class="nc__qty-btn"
+              ?disabled=${this.#detailQty <= 1}
+              @click=${() => {
+                if (this.#detailQty > 1) {
+                  this.#detailQty--;
+                  this.requestUpdate();
+                }
+              }}
+            >−</button>
+            <span class="nc__qty-value">${this.#detailQty}</span>
+            <button
+              class="nc__qty-btn"
+              @click=${() => {
+                this.#detailQty++;
+                this.requestUpdate();
+              }}
+            >+</button>
+          </div>
+        </div>
+
+        <button
+          class="nc__detail-add"
+          ?disabled=${!canAdd}
+          @click=${() => {
+            if (!canAdd) {
+              return;
+            }
+            const context: Record<string, unknown> = {
+              choice: item.value,
+              quantity: this.#detailQty,
+            };
+            if (this.#detailSizeId !== null) {
+              context.sizeId = this.#detailSizeId;
+            }
+            // Include selected sub-options per option group
+            const selectedOptions: Record<string, string[]> = {};
+            for (const [optId, subIds] of this.#detailOptionSelections) {
+              if (subIds.size > 0) {
+                selectedOptions[optId] = [...subIds];
+              }
+            }
+            if (Object.keys(selectedOptions).length > 0) {
+              context.selectedOptions = selectedOptions;
+            }
+            this.#detailItem = null;
+            if (!this.requestId || this.#responded) {
+              return;
+            }
+            this.#responded = true;
+            this.requestUpdate();
+            this.dispatchEvent(
+              new CustomEvent("agent-ui-respond", {
+                detail: {
+                  id: this.requestId,
+                  userAction: { name: this.#detailActionName, context },
+                },
+                bubbles: true,
+                composed: true,
+              }),
+            );
+          }}
+        >
+          ${isMultiSize && !this.#detailSizeId ? "Select a size to continue" : `Add ${this.#detailQty > 1 ? this.#detailQty + "× " : ""}to cart`}
+        </button>
+      </div>
+    `;
+  }
+
   #renderItems(items: NativeCardItem[], actionName: string): TemplateResult {
     return html`
       <div class="nc__items">
@@ -1068,7 +1503,15 @@ export class AgentUiSurface extends LitElement {
           (item) => html`
             <button
               class="nc__item"
-              @click=${() => this.#fireRespond(actionName, item.value)}
+              @click=${() => {
+                // Items with pricingType are dishes — show detail panel.
+                // Other items (e.g. merchant selections) fire respond directly.
+                if (item.pricingType !== undefined) {
+                  this.#openDetail(item, actionName);
+                } else {
+                  this.#fireRespond(actionName, item.value);
+                }
+              }}
             >
               ${item.image ? html`<img class="nc__item-img" src=${item.image} alt="" />` : nothing}
               <div class="nc__item-text">
@@ -1087,6 +1530,11 @@ export class AgentUiSurface extends LitElement {
   }
 
   #renderNativeCard(card: NativeCardSpec): TemplateResult {
+    // Show item detail panel when user taps a dish
+    if (this.#detailItem) {
+      return html`<div class="nc">${this.#renderDetailPanel()}</div>`;
+    }
+
     const cls = this.#responded ? "nc nc--responded" : "nc";
     const actionName = card.actionName ?? "user_choice";
 
