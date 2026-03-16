@@ -190,15 +190,25 @@ function nextId(prefix: string): string {
 // ---------------------------------------------------------------------------
 
 function tryExtractNativeCard(jsonl: string): NativeCardSpec | null {
-  const lines = jsonl
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (lines.length !== 1) {
-    return null;
-  }
-  const parsed = safeJsonParse(lines[0]);
+  // Try parsing the whole string as a single JSON object first.
+  // This handles pretty-printed / multi-line JSON that contains a top-level "card" key.
+  // Fall back to single-line JSONL check only if the whole-string parse fails.
+  let parsed = safeJsonParse(jsonl.trim());
   if (!parsed) {
+    const lines = jsonl
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length !== 1) {
+      return null;
+    }
+    parsed = safeJsonParse(lines[0]);
+    if (!parsed) {
+      return null;
+    }
+  }
+  // Only take the native card path if the root object has a "card" key.
+  if (!("card" in parsed)) {
     return null;
   }
   const card = parsed.card;
