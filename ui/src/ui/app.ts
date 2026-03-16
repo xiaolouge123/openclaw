@@ -190,6 +190,9 @@ export class OpenClawApp extends LitElement {
   @state() execApprovalQueue: ExecApprovalRequest[] = [];
   @state() execApprovalBusy = false;
   @state() execApprovalError: string | null = null;
+  @state() agentUiQueue: import("./controllers/agent-ui.ts").AgentUiRequest[] = [];
+  @state() agentUiBusy = false;
+  @state() agentUiError: string | null = null;
   @state() pendingGatewayUrl: string | null = null;
   pendingGatewayToken: string | null = null;
 
@@ -658,6 +661,22 @@ export class OpenClawApp extends LitElement {
       this.execApprovalError = `Exec approval failed: ${String(err)}`;
     } finally {
       this.execApprovalBusy = false;
+    }
+  }
+
+  async handleAgentUiRespond(id: string, userAction: Record<string, unknown>) {
+    if (!this.client || this.agentUiBusy) {
+      return;
+    }
+    this.agentUiBusy = true;
+    this.agentUiError = null;
+    try {
+      await this.client.request("agent.ui.respond", { id, userAction });
+      this.agentUiQueue = this.agentUiQueue.filter((entry) => entry.id !== id);
+    } catch (err) {
+      this.agentUiError = `Agent UI respond failed: ${String(err)}`;
+    } finally {
+      this.agentUiBusy = false;
     }
   }
 

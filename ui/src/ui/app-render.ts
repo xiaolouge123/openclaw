@@ -1429,6 +1429,10 @@ export function renderApp(state: AppViewState) {
                 },
                 showNewMessages: state.chatNewMessagesBelow && !state.chatManualRefreshInFlight,
                 onScrollToBottom: () => state.scrollToBottom(),
+                // Agent Generative UI cards
+                agentUiQueue: state.agentUiQueue,
+                onAgentUiRespond: (id: string, userAction: Record<string, unknown>) =>
+                  void state.handleAgentUiRespond(id, userAction),
                 // Sidebar props for tool output viewing
                 sidebarOpen: state.sidebarOpen,
                 sidebarContent: state.sidebarContent,

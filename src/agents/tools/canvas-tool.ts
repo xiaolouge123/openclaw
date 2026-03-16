@@ -23,6 +23,7 @@ const CANVAS_ACTIONS = [
   "snapshot",
   "a2ui_push",
   "a2ui_reset",
+  "web_ui_push",
 ] as const;
 
 const CANVAS_SNAPSHOT_FORMATS = ["png", "jpg", "jpeg"] as const;
@@ -72,9 +73,13 @@ const CanvasToolSchema = Type.Object({
   maxWidth: Type.Optional(Type.Number()),
   quality: Type.Optional(Type.Number()),
   delayMs: Type.Optional(Type.Number()),
-  // a2ui_push
+  // a2ui_push / web_ui_push
   jsonl: Type.Optional(Type.String()),
   jsonlPath: Type.Optional(Type.String()),
+  // web_ui_push: assign a stable ID so the card can be reopened later without retransmitting data
+  storeId: Type.Optional(Type.String()),
+  // web_ui_push: reopen a previously stored card by its storeId (no jsonl needed)
+  reopenId: Type.Optional(Type.String()),
 });
 
 export function createCanvasTool(options?: { config?: OpenClawConfig }): AnyAgentTool {
@@ -83,12 +88,83 @@ export function createCanvasTool(options?: { config?: OpenClawConfig }): AnyAgen
     label: "Canvas",
     name: "canvas",
     description:
-      "Control node canvases (present/hide/navigate/eval/snapshot/A2UI). Use snapshot to capture the rendered UI.",
+      'Control node canvases (present/hide/navigate/eval/snapshot/A2UI) and push interactive UI cards to the Web Control UI. Use web_ui_push to display interactive cards in the Web UI chat and await the user\'s response. For web_ui_push: pass jsonl (the card JSON) plus optional storeId (a stable key to cache the card for later reopen, e.g. "menu:slug") as separate tool parameters. To reopen a previously stored card without retransmitting data, pass reopenId (the storeId used earlier) instead of jsonl — do NOT embed storeId or reopenId inside the jsonl content. Use snapshot to capture the rendered UI.',
     parameters: CanvasToolSchema,
     execute: async (_toolCallId, args) => {
       const params = args as Record<string, unknown>;
       const action = readStringParam(params, "action", { required: true });
       const gatewayOpts = readGatewayCallOptions(params);
+
+      // web_ui_push does not need a canvas node — handle it before resolveNodeId.
+      if (action === "web_ui_push") {
+        const storeId =
+          typeof params.storeId === "string" && params.storeId.trim()
+            ? params.storeId.trim()
+            : null;
+        const reopenId =
+          typeof params.reopenId === "string" && params.reopenId.trim()
+            ? params.reopenId.trim()
+            : null;
+
+        const DEFAULT_WEB_UI_TIMEOUT_MS = 300_000;
+        const uiTimeoutMs =
+          typeof params.timeoutMs === "number" &&
+          Number.isFinite(params.timeoutMs) &&
+          params.timeoutMs > 0
+            ? params.timeoutMs
+            : DEFAULT_WEB_UI_TIMEOUT_MS;
+        // WS timeout must exceed the server-side UI timeout so the gateway handler
+        // resolves before the WebSocket layer disconnects.
+        const wsTimeoutMs = uiTimeoutMs + 15_000;
+        const webUiGatewayOpts = { ...gatewayOpts, timeoutMs: wsTimeoutMs };
+
+        // reopenId path: reuse stored jsonl on the server — no retransmission needed.
+        if (reopenId) {
+          const result = await callGatewayTool("agent.ui.request", webUiGatewayOpts, {
+            reopenId,
+            timeoutMs: uiTimeoutMs,
+          });
+          if (result?.timedOut) {
+            return jsonResult({ timedOut: true });
+          }
+          return jsonResult({ userAction: result?.userAction ?? null });
+        }
+
+        let jsonl =
+          typeof params.jsonl === "string" && params.jsonl.trim()
+            ? params.jsonl
+            : typeof params.jsonlPath === "string" && params.jsonlPath.trim()
+              ? await readJsonlFromPath(params.jsonlPath)
+              : "";
+        if (!jsonl.trim()) {
+          throw new Error("jsonl or jsonlPath required for web_ui_push");
+        }
+
+        // Pass { card: ... } UiSpec through to the frontend as-is.
+        // The frontend native card renderer handles it with proper styling.
+        // Only convert { jsonl: ... } envelope (raw JSONL wrapper).
+        try {
+          const parsed = JSON.parse(jsonl.trim());
+          if (parsed && typeof parsed === "object" && !parsed.card && parsed.jsonl) {
+            const inner = typeof parsed.jsonl === "string" ? parsed.jsonl.trim() : "";
+            if (inner) {
+              jsonl = inner;
+            }
+          }
+        } catch {
+          // Not a single JSON object — already multi-line JSONL, pass through
+        }
+
+        const gatewayParams: Record<string, unknown> = { jsonl, timeoutMs: uiTimeoutMs };
+        if (storeId) {
+          gatewayParams.storeId = storeId;
+        }
+        const result = await callGatewayTool("agent.ui.request", webUiGatewayOpts, gatewayParams);
+        if (result?.timedOut) {
+          return jsonResult({ timedOut: true });
+        }
+        return jsonResult({ userAction: result?.userAction ?? null });
+      }
 
       const nodeId = await resolveNodeId(
         gatewayOpts,

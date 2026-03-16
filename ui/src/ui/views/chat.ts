@@ -26,6 +26,7 @@ import {
   type SlashCommandDef,
 } from "../chat/slash-commands.ts";
 import { isSttSupported, startStt, stopStt } from "../chat/speech.ts";
+import type { AgentUiRequest } from "../controllers/agent-ui.ts";
 import { icons } from "../icons.ts";
 import { detectTextDirection } from "../text-direction.ts";
 import type { GatewaySessionRow, SessionsListResult } from "../types.ts";
@@ -34,6 +35,7 @@ import type { ChatAttachment, ChatQueueItem } from "../ui-types.ts";
 import { agentLogoUrl, resolveAgentAvatarUrl } from "./agents-utils.ts";
 import { renderMarkdownSidebar } from "./markdown-sidebar.ts";
 import "../components/resizable-divider.ts";
+import "../chat/agent-ui-surface.ts";
 
 export type CompactionIndicatorStatus = {
   active: boolean;
@@ -107,6 +109,9 @@ export type ChatProps = {
   onCloseSidebar?: () => void;
   onSplitRatioChange?: (ratio: number) => void;
   onChatScroll?: (event: Event) => void;
+  // Agent UI (Generative UI cards)
+  agentUiQueue?: AgentUiRequest[];
+  onAgentUiRespond?: (id: string, userAction: Record<string, unknown>) => void;
   basePath?: string;
 };
 
@@ -1198,11 +1203,11 @@ export function renderChat(props: ChatProps) {
           ${ref((el) => el && adjustTextareaHeight(el as HTMLTextAreaElement))}
           .value=${props.draft}
           dir=${detectTextDirection(props.draft)}
-          ?disabled=${!props.connected}
+          ?disabled=${!props.connected || (props.agentUiQueue != null && props.agentUiQueue.length > 0)}
           @keydown=${handleKeyDown}
           @input=${handleInput}
           @paste=${(e: ClipboardEvent) => handlePaste(e, props)}
-          placeholder=${vs.sttRecording ? "Listening..." : placeholder}
+          placeholder=${props.agentUiQueue && props.agentUiQueue.length > 0 ? "Please respond to the card above..." : vs.sttRecording ? "Listening..." : placeholder}
           rows="1"
         ></textarea>
 
@@ -1323,6 +1328,63 @@ export function renderChat(props: ChatProps) {
         </div>
       </div>
     </section>
+    ${
+      props.agentUiQueue && props.agentUiQueue.length > 0 && props.onAgentUiRespond
+        ? html`
+          <div class="agent-ui-modal-backdrop"
+            tabindex="-1"
+            @keydown=${(e: KeyboardEvent) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                const first = props.agentUiQueue![0];
+                if (first) {
+                  props.onAgentUiRespond!(first.id, {
+                    name: "_dismiss",
+                    context: { reason: "esc" },
+                  });
+                }
+              }
+            }}
+            @click=${(e: MouseEvent) => {
+              // Dismiss when clicking the backdrop (not the modal content)
+              if ((e.target as HTMLElement).classList.contains("agent-ui-modal-backdrop")) {
+                const first = props.agentUiQueue![0];
+                if (first) {
+                  props.onAgentUiRespond!(first.id, {
+                    name: "_dismiss",
+                    context: { reason: "backdrop_click" },
+                  });
+                }
+              }
+            }}
+            ${ref((el) => {
+              // Auto-focus backdrop so keydown events are captured
+              if (el instanceof HTMLElement) {
+                requestAnimationFrame(() => el.focus());
+              }
+            })}
+          >
+            <div class="agent-ui-modal">
+              ${props.agentUiQueue.map(
+                (entry) => html`
+                  <openclaw-agent-ui-surface
+                    .requestId=${entry.id}
+                    .jsonl=${entry.jsonl}
+                    .expiresAtMs=${entry.expiresAtMs}
+                    @agent-ui-respond=${(
+                      e: CustomEvent<{ id: string; userAction: Record<string, unknown> }>,
+                    ) => {
+                      props.onAgentUiRespond!(e.detail.id, e.detail.userAction);
+                    }}
+                  ></openclaw-agent-ui-surface>
+                `,
+              )}
+            </div>
+          </div>
+        `
+        : nothing
+    }
   `;
 }
 

@@ -29,6 +29,8 @@ const BASE_METHODS = [
   "exec.approval.request",
   "exec.approval.waitDecision",
   "exec.approval.resolve",
+  "agent.ui.request",
+  "agent.ui.respond",
   "wizard.start",
   "wizard.next",
   "wizard.cancel",
@@ -129,5 +131,7 @@ export const GATEWAY_EVENTS = [
   "voicewake.changed",
   "exec.approval.requested",
   "exec.approval.resolved",
+  "agent.ui.requested",
+  "agent.ui.resolved",
   GATEWAY_EVENT_UPDATE_AVAILABLE,
 ];

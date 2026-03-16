@@ -14,6 +14,12 @@ import { handleAgentEvent, resetToolStream, type AgentEventPayload } from "./app
 import type { OpenClawApp } from "./app.ts";
 import { shouldReloadHistoryForFinalEvent } from "./chat-event-reload.ts";
 import { formatConnectError } from "./connect-error.ts";
+import {
+  addAgentUiRequest,
+  parseAgentUiRequested,
+  parseAgentUiResolved,
+  removeAgentUiRequest,
+} from "./controllers/agent-ui.ts";
 import { loadAgents } from "./controllers/agents.ts";
 import { loadAssistantIdentity } from "./controllers/assistant-identity.ts";
 import { loadChatHistory } from "./controllers/chat.ts";
@@ -81,6 +87,7 @@ type GatewayHost = {
   refreshSessionsAfterChat: Set<string>;
   execApprovalQueue: ExecApprovalRequest[];
   execApprovalError: string | null;
+  agentUiQueue: import("./controllers/agent-ui.ts").AgentUiRequest[];
   updateAvailable: UpdateAvailable | null;
 };
 
@@ -177,6 +184,7 @@ export function connectGateway(host: GatewayHost) {
   host.connected = false;
   host.execApprovalQueue = [];
   host.execApprovalError = null;
+  host.agentUiQueue = [];
 
   const previousClient = host.client;
   const clientVersion = resolveControlUiClientVersion({
@@ -372,6 +380,42 @@ function handleGatewayEventUnsafe(host: GatewayHost, evt: GatewayEventFrame) {
     const resolved = parseExecApprovalResolved(evt.payload);
     if (resolved) {
       host.execApprovalQueue = removeExecApproval(host.execApprovalQueue, resolved.id);
+    }
+    return;
+  }
+
+  if (evt.event === "agent.ui.requested") {
+    console.debug("[app-gateway] agent.ui.requested payload:", JSON.stringify(evt.payload));
+    const entry = parseAgentUiRequested(evt.payload);
+    console.debug(
+      "[app-gateway] parsed entry:",
+      entry
+        ? {
+            id: entry.id,
+            jsonlLength: entry.jsonl?.length,
+            createdAtMs: entry.createdAtMs,
+            expiresAtMs: entry.expiresAtMs,
+          }
+        : null,
+    );
+    if (entry) {
+      console.debug(
+        "[app-gateway] agent.ui.requested jsonl preview:",
+        entry.jsonl?.substring(0, 500),
+      );
+      host.agentUiQueue = addAgentUiRequest(host.agentUiQueue, entry);
+      const delay = Math.max(0, entry.expiresAtMs - Date.now() + 500);
+      window.setTimeout(() => {
+        host.agentUiQueue = removeAgentUiRequest(host.agentUiQueue, entry.id);
+      }, delay);
+    }
+    return;
+  }
+
+  if (evt.event === "agent.ui.resolved") {
+    const resolved = parseAgentUiResolved(evt.payload);
+    if (resolved) {
+      host.agentUiQueue = removeAgentUiRequest(host.agentUiQueue, resolved.id);
     }
     return;
   }
